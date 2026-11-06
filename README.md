@@ -1,6 +1,6 @@
 # Low-Power LoRa Wireless Sensor Mesh Network for Icelandic Turf Roofs
 
-Firmware for a low-cost, low-power LoRa sensor mesh network that monitors soil and environmental conditions beneath Icelandic turf roofs and forwards measurements to the ThingSpeak cloud platform.
+Firmware for a low-cost, low-power LoRa sensor mesh network that monitors soil and environmental conditions beneath Icelandic turf roofs and forwards measurements to the [ThingSpeak](https://thingspeak.mathworks.com) cloud platform.
 
 This repository accompanies the M.Sc. thesis *Design and Implementation of a Low-Power LoRa Wireless Sensor Mesh Network with Cloud Storage for Monitoring Soil Conditions on Icelandic Turf Roofs*, Electrical and Computer Engineering, University of Iceland (60 ECTS). The LaTeX source of the thesis is maintained in [msc-thesis-lora-turf-roof-monitoring](https://github.com/JezT25/msc-thesis-lora-turf-roof-monitoring).
 
@@ -201,6 +201,17 @@ Each node maps to its own ThingSpeak channel with the following fields:
 | 3 | Soil temperature |
 | 4 | Soil moisture (raw) |
 | 5 | Battery voltage |
+
+### ThingSpeak Channels
+
+Channels are published under the ThingSpeak author `jvt6hiis`.
+
+| Node (HW ID) | Channel |
+| --- | --- |
+| 1 | [Channel 2974951](https://thingspeak.mathworks.com/channels/2974951) |
+| 3 | [Channel 2974954](https://thingspeak.mathworks.com/channels/2974954) |
+| 5 | [Channel 2974955](https://thingspeak.mathworks.com/channels/2974955) |
+| 7 | [Channel 2974956](https://thingspeak.mathworks.com/channels/2974956) |
 
 > **Security note.** Wi-Fi credentials, ThingSpeak write keys, and the RC4 key are secrets. Do not publish real values; keep them out of version control and rotate any that have been committed.
 
