@@ -1,28 +1,251 @@
-# WIP! [todo: setup repository :)]
+# Low-Power LoRa Wireless Sensor Mesh Network for Icelandic Turf Roofs
 
-# LoRa Turf Roof Sensor
+Firmware for a low-cost, low-power LoRa sensor mesh network that monitors soil and environmental conditions beneath Icelandic turf roofs and forwards measurements to the ThingSpeak cloud platform.
 
-1. test for range in HÍ
-1.5 adjust SF in code (maybe no need)
-3. calibrate actual soil moisture (for cloud)
-4. compare data with MET
+This repository accompanies the M.Sc. thesis *Design and Implementation of a Low-Power LoRa Wireless Sensor Mesh Network with Cloud Storage for Monitoring Soil Conditions on Icelandic Turf Roofs*, Electrical and Computer Engineering, University of Iceland (60 ECTS). The LaTeX source of the thesis is maintained in [msc-thesis-lora-turf-roof-monitoring](https://github.com/JezT25/msc-thesis-lora-turf-roof-monitoring).
 
-### Open Questions
-- Evaluate waterproofing solutions for the sensor hardware.
+[![License: MIT](https://img.shields.io/badge/License-MIT-blue.svg)](LICENSE)
 
-## Project To-Do
-### Low Priority
-- Implement a special LoRa command to prevent the device from entering sleep mode, and add a command to return it to sleep mode.
-- Monitor the number of message retransmissions ("bounces") to detect potential issues.
-- Graph backoff and timeout events for inclusion in the thesis.
+## Table of Contents
 
-### Procurement
-- Purchase additional 18650 batteries (Hafnarfjörður).
-- Acquire coin cell batteries.
+- [Overview](#overview)
+- [System Architecture](#system-architecture)
+- [Hardware](#hardware)
+- [Repository Structure](#repository-structure)
+- [Operating Cycle](#operating-cycle)
+- [Mesh Protocol](#mesh-protocol)
+- [Building and Flashing](#building-and-flashing)
+- [Configuration](#configuration)
+- [Evaluation Summary](#evaluation-summary)
+- [Known Limitations](#known-limitations)
+- [Citation](#citation)
+- [License](#license)
+- [Author and Supervision](#author-and-supervision)
 
-## 📄 License
-MIT License.
+## Overview
 
-## 👤 Author
-Jezreel Tan
-📧 jvt6@hi.is
+Turf houses are part of Iceland's cultural heritage, so the monitoring system must be discreet and non-destructive. Sensor nodes are concealed beneath the turf, run for extended periods on battery power, and communicate over 433 MHz LoRa. A mains-powered base station collects the data and uploads it to the cloud for remote access.
+
+Key features:
+
+- Ultra-low-power operation: the node is in deep sleep between measurement windows, with sensors and radio power-gated by MOSFETs.
+- Ledger-based LoRa mesh: nodes merge and rebroadcast a shared data ledger, so measurements can reach the base station directly or through intermediate nodes.
+- CSMA/CA-style channel access with randomized backoff.
+- Local data backup to microSD (SparkFun OpenLog) for missed transmissions.
+- RTC-driven scheduling with hourly time synchronization broadcast by the base station.
+- Lightweight RC4 packet obfuscation sized for the ATmega328P.
+- Object-oriented C++ firmware with per-peripheral modules.
+
+## System Architecture
+
+```mermaid
+flowchart LR
+    subgraph Turf["Turf roofs (buried)"]
+        N1["Sensor node 1"]
+        N2["Sensor node 3"]
+        N3["Sensor node 5"]
+        N4["Sensor node 7"]
+    end
+    BS["Base station<br/>ESP8266 + SX1278"]
+    NTP["NTP<br/>pool.ntp.org"]
+    TS["ThingSpeak<br/>(HTTP)"]
+
+    N1 <-- "LoRa 433 MHz" --> N2
+    N2 <-- "LoRa 433 MHz" --> N3
+    N3 <-- "LoRa 433 MHz" --> N4
+    N1 <-- "LoRa 433 MHz" --> BS
+    N4 <-- "LoRa 433 MHz" --> BS
+    NTP --> BS
+    BS -- "Wi-Fi" --> TS
+```
+
+## Hardware
+
+| Element | Sensor node | Base station |
+| --- | --- | --- |
+| MCU | Arduino Pro Mini (ATmega328P, 3.3 V, 8 MHz) | LOLIN D1 mini (ESP8266EX, 80 MHz) |
+| Radio | Ra-02 (SX1278), 433 MHz | Ra-02 (SX1278), 433 MHz |
+| Timekeeping | DS3231 RTC (alarm-based wake-up) | NTP over Wi-Fi |
+| Sensors | Capacitive soil moisture v1.2, DS18B20 soil temperature, AHT10 air temperature and humidity, battery voltage divider | none |
+| Storage | SparkFun OpenLog microSD logger | none |
+| Power | 3 x 18650 Li-ion (3,500 mAh each, in parallel) | Mains adapter (USB-C) |
+| Identification | 3-bit hardware ID switch (IDs 0 to 7) | Fixed ID 8 |
+
+Hardware design files (custom 50.5 mm x 50.5 mm two-layer PCB), the bill of materials, and the full design rationale are documented in the [thesis repository](https://github.com/JezT25/msc-thesis-lora-turf-roof-monitoring).
+
+## Repository Structure
+
+```text
+.
+├── system_node/                 Sensor node firmware (ATmega328P)
+│   ├── system_node.ino          Entry point
+│   └── lib/
+│       ├── system_node.hpp      Build options, includes, component wiring
+│       ├── IDevice.h            Shared data structure
+│       ├── system/              Sleep/wake state machine, watchdog, battery cutoff
+│       ├── hwio/                GPIO, sensor acquisition, power gating, hardware ID
+│       ├── lora_module/         LoRa configuration, mesh logic, CSMA/CA, RC4
+│       ├── rtc_module/          DS3231 alarms and time synchronization
+│       └── sd_card_module/      OpenLog CSV logging
+├── basestation_node/            Base station firmware (ESP8266)
+│   ├── basestation_node.ino     Entry point
+│   └── lib/
+│       ├── config.hpp           Wi-Fi, active node map, ThingSpeak keys
+│       ├── system.*             Main loop and data handling
+│       ├── iot.*                Wi-Fi, NTP scheduling, ThingSpeak upload
+│       └── lora_module.*        LoRa request/mesh collection, RC4
+├── configs/config.txt           OpenLog configuration (9600 baud, escape character 26)
+└── archive/                     Earlier prototypes and range-test sketches
+```
+
+## Operating Cycle
+
+The network runs on an hourly schedule.
+
+1. **Sleep.** Each node sleeps in power-down mode with the sensors and LoRa module power-gated. The DS3231 alarm interrupt is the only wake source.
+2. **Measure and log.** At minute 59, second 30, a node wakes, powers the sensors, samples soil moisture, soil temperature, air temperature, humidity and battery voltage, and appends a timestamped CSV record to the microSD card.
+3. **Listen.** The node enables the radio and listens for the base station.
+4. **Collect.** At the top of the hour the base station starts a collection round. Nodes exchange and merge ledger packets until the base station holds a complete ledger or times out.
+5. **Synchronize.** The base station broadcasts the current date and time. Nodes update the DS3231 and set the next alarm.
+6. **Upload.** The base station uploads each active node's record to ThingSpeak.
+7. **Return to sleep.** Nodes return to deep sleep. A second RTC alarm (minute 5) bounds the awake window, and a node also sleeps if its battery voltage falls to 3.25 V or below.
+
+An 8-second hardware watchdog guards against firmware lock-ups while awake.
+
+## Mesh Protocol
+
+The mesh uses a ledger-inspired approach:
+
+- The base station broadcasts a request, and nodes circulate a fixed-layout **ledger packet** that has one slot per hardware ID.
+- A node inserts its own measurement in the slot given by its hardware ID, merges previously empty slots from received ledgers, recomputes the checksum, and rebroadcasts.
+- Packets are human-readable fixed-width text, one per measurement type, with a header, bracketed comma-separated values, and a checksum slot.
+
+| Header | Content |
+| --- | --- |
+| `TEMP:` | Air temperature |
+| `HUMI:` | Relative humidity |
+| `STMP:` | Soil temperature |
+| `SMOI:` | Soil moisture (raw ADC) |
+| `BATT:` | Battery voltage |
+| `DATE:` | Time and date synchronization |
+
+Example layout (96 bytes on air):
+
+```text
+TEMP:[000.00000,000.00000,000.00000,000.00000,000.00000,000.00000,000.00000,000.00000,000.00000]
+```
+
+The ninth field carries the checksum, an arithmetic sum of the eight node fields.
+
+### Radio Parameters
+
+| Parameter | Value |
+| --- | --- |
+| Frequency | 433 MHz |
+| Bandwidth | 125 kHz |
+| Spreading factor | SF10 |
+| Coding rate | 4/5 |
+| Preamble | 8 symbols |
+| Sync word | `0x12` |
+| TX power | 17 dBm (node), 20 dBm (base station) |
+| Channel access | Carrier sense (noise limit -90 dBm), randomized backoff, 2 send attempts |
+
+## Building and Flashing
+
+### Requirements
+
+- Arduino IDE 2.x (or Arduino CLI)
+- Board support: **Arduino AVR Boards** (sensor node: Arduino Pro Mini, ATmega328P, 3.3 V / 8 MHz) and **ESP8266 Community** (base station: LOLIN (WEMOS) D1 mini)
+- Libraries:
+
+| Target | Libraries |
+| --- | --- |
+| Sensor node | `LoRa` (Sandeep Mistry), `OneWire`, `DallasTemperature`, `DS3232RTC`, `Adafruit AHTX0` (with `Adafruit BusIO` and `Adafruit Unified Sensor`), `Wire`, `SPI` |
+| Base station | `LoRa` (Sandeep Mistry), `NTPClient`, `Time` (TimeLib), `ESP8266WiFi`, `ESP8266HTTPClient` |
+
+### Procedure
+
+1. Prepare the OpenLog microSD card by copying [configs/config.txt](configs/config.txt) to its root.
+2. Set the hardware ID on each sensor node using the three-position switch.
+3. Open [system_node/system_node.ino](system_node/system_node.ino), select the Pro Mini target, and upload.
+4. Edit [basestation_node/lib/config.hpp](basestation_node/lib/config.hpp) (see [Configuration](#configuration)), open [basestation_node/basestation_node.ino](basestation_node/basestation_node.ino), select the D1 mini target, and upload.
+
+### Build Options
+
+Compile-time switches are defined in the `system_node.hpp` header of each target.
+
+| Option | Target | Description |
+| --- | --- | --- |
+| `DEBUGGING` | Both | Enables serial diagnostics. Disable for deployment; on the node it also switches the serial port from OpenLog logging to console output. |
+| `ENCRYPTING` | Both | Enables RC4 packet obfuscation. Must match on all devices. |
+| `WDT_ENABLE` | Node | Enables the 8-second watchdog. |
+| `SET_RTC_TIME` | Node | With `DEBUGGING`, sets the RTC from the PC build time. |
+
+## Configuration
+
+Deployment-specific values are set in [basestation_node/lib/config.hpp](basestation_node/lib/config.hpp):
+
+| Setting | Purpose |
+| --- | --- |
+| `SSID`, `PASSWORD` | Wi-Fi credentials for the base station |
+| `ACTIVE_DEVICES` | Marks which hardware IDs are deployed |
+| `THINGSPEAK_API_KEYS` | One ThingSpeak write key per node ID |
+| `ENCRYPTION_KEY` | Shared RC4 key (must be identical on nodes and base station) |
+
+Each node maps to its own ThingSpeak channel with the following fields:
+
+| Field | Quantity |
+| --- | --- |
+| 1 | Air temperature |
+| 2 | Relative humidity |
+| 3 | Soil temperature |
+| 4 | Soil moisture (raw) |
+| 5 | Battery voltage |
+
+> **Security note.** Wi-Fi credentials, ThingSpeak write keys, and the RC4 key are secrets. Do not publish real values; keep them out of version control and rotate any that have been committed.
+
+## Evaluation Summary
+
+Results reported in the thesis:
+
+| Area | Result |
+| --- | --- |
+| Power consumption | Weighted average current of approximately 3.08 mA over the defined operating cycle |
+| Estimated battery life | Approximately 142 days with 3 x 3,500 mAh cells (idealized; excludes low-temperature capacity loss) |
+| LoRa range (Vellir, Hafnarfjordur) | Single-hop communication at several locations within approximately 3 km; RSSI -103 dBm to -113 dBm |
+| Soil moisture calibration | Second-order polynomial over 0 to 40 % gravimetric content; in-sample RMSE of approximately 3.01 percentage points |
+| Cloud upload | HTTP 200 responses; average upload time of approximately 1 to 2 s |
+| Field deployment | Four nodes beneath four turf roofs at the Keldur turf-house site, with valid record spans of approximately 51 to 130 days |
+
+Multi-hop relaying was observed qualitatively on the bench; no multi-hop range is reported.
+
+## Known Limitations
+
+- Packets use human-readable text for debuggability. A packed binary format would reduce airtime and payload size.
+- RC4 provides obfuscation only and is not suitable for high-security use. AES was evaluated and found too slow on the ATmega328P.
+- The checksum is a lightweight arithmetic sum, not a CRC.
+- A single network supports up to eight sensor nodes (3-bit hardware ID); the base station is counted separately.
+- Soil moisture is transmitted as a raw ADC value and requires site-specific calibration to convert to volumetric or gravimetric content.
+
+## Citation
+
+```bibtex
+@mastersthesis{tan2027turfroof,
+  author = {Tan, Jezreel V.},
+  title  = {Design and Implementation of a Low-Power LoRa Wireless Sensor Mesh Network with Cloud Storage for Monitoring Soil Conditions on Icelandic Turf Roofs},
+  school = {University of Iceland},
+  year   = {2027},
+  type   = {M.Sc. thesis}
+}
+```
+
+## License
+
+Released under the [MIT License](LICENSE).
+
+## Author and Supervision
+
+**Jezreel V. Tan**, [jvt6@hi.is](mailto:jvt6@hi.is)
+Faculty of Electrical and Computer Engineering, School of Engineering and Natural Sciences, University of Iceland
+
+Supervisors: Helgi Þorbergsson, Ph.D., and Dórótea Höeg Sigurðardóttir
