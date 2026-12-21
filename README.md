@@ -21,6 +21,8 @@ This repository accompanies the M.Sc. thesis *Design and Implementation of a Low
 - [Mesh Protocol](#mesh-protocol)
 - [Building and Flashing](#building-and-flashing)
 - [Configuration](#configuration)
+- [LoRa Range Testing](#lora-range-testing)
+- [Soil Moisture Calibration](#soil-moisture-calibration)
 - [Evaluation Summary](#evaluation-summary)
 - [Known Limitations](#known-limitations)
 - [Future Improvements](#future-improvements)
@@ -48,10 +50,6 @@ The system was designed, assembled, and evaluated at the Keldur turf-house site.
 The images below show the deployment context, the sensor hardware, and the
 network architecture.
 
-| Keldur deployment site | On-site testing |
-| --- | --- |
-| ![Turf-house deployment site](docs/images/deployment-site.jpg) | ![On-site testing at Keldur](docs/images/onsite-testing.jpg) |
-
 | Assembled sensor nodes | Installed enclosure |
 | --- | --- |
 | ![Assembled sensor nodes](docs/images/sensor-nodes.jpg) | ![Sensor node enclosure in the field](docs/images/field-enclosure.jpg) |
@@ -62,9 +60,11 @@ network architecture.
 
 ![Additional field photograph](docs/images/field-photo-2.jpg)
 
-### Deployment map
+### Keldur deployment map
 
-![High-resolution Keldur deployment map](docs/images/deployment-map-hd.png)
+The deployment map identifies the four sensor-node locations and their installation depths at the Keldur turf site. It is distinct from the Vellir range-test coverage map shown later.
+
+![Keldur sensor deployment map](docs/images/keldur-deployment-map-portrait.jpg)
 
 ## System Architecture
 
@@ -185,6 +185,19 @@ The ninth field carries the checksum, an arithmetic sum of the eight node fields
 | TX power | 17 dBm (node), 20 dBm (base station) |
 | Channel access | Carrier sense (noise limit -90 dBm), randomized backoff, 2 send attempts |
 
+## LoRa Range Testing
+
+The separate range evaluation was conducted around Vellir in Hafnarfjörður.
+The map below is an indicative coverage illustration for the single-hop
+433 MHz LoRa tests, not the Keldur deployment map and not a measured coverage
+boundary. Blue regions indicate estimated areas of successful communication;
+red regions indicate weak or absent signal due to terrain and structural
+obstructions. Successful single-hop communication was observed at several
+test locations within approximately 3 km, with recorded RSSI values from
+-103 dBm to -113 dBm. Mesh relaying was not enabled during this range test.
+
+![Indicative Vellir–Hafnarfjörður LoRa range-test coverage map](docs/images/range-test-coverage-map.png)
+
 ## Building and Flashing
 
 ### Requirements
@@ -249,6 +262,23 @@ Channels are published under the ThingSpeak author `jvt6hiis`.
 | 7 | [Channel 2974956](https://thingspeak.mathworks.com/channels/2974956) |
 
 > **Security note.** Wi-Fi credentials, ThingSpeak write keys, and the RC4 key are secrets. Do not publish real values; keep them out of version control and rotate any that have been committed.
+
+## Soil Moisture Calibration
+
+The capacitive soil-moisture sensor was calibrated separately from the Keldur
+field deployment, using a prepared Icelandic soil sample. Gravimetric moisture
+targets of 0%, 10%, 20%, 30%, and 40% were used as the reference, with a
+HOBO MX2307 logger providing an independent comparison. The calibration
+procedure was repeated twice. Testing was limited to 0–40% because the soil
+approached saturation beyond that range.
+
+The resulting second-order polynomial model achieved an in-sample RMSE of
+approximately 3.01 percentage points. This is a laboratory calibration result,
+not a direct validation of absolute moisture accuracy at every deployment site.
+
+| Calibration setup | Sensors in prepared soil |
+| --- | --- |
+| ![Laboratory calibration setup](docs/images/calibration-setup.jpg) | ![Custom sensors installed in the prepared soil sample](docs/images/calibration-sample.jpg) |
 
 ## Evaluation Summary
 
