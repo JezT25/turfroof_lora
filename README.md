@@ -62,7 +62,9 @@ network architecture.
 
 ![Additional field photograph](docs/images/field-photo-2.jpg)
 
-[View the high-resolution deployment map](docs/images/deployment-map-hd.png).
+### Deployment map
+
+![High-resolution Keldur deployment map](docs/images/deployment-map-hd.png)
 
 ## System Architecture
 
@@ -87,9 +89,7 @@ flowchart LR
     BS -- "Wi-Fi" --> TS
 ```
 
-## System Architecture
-
-The high-resolution architecture figure is included below.
+### High-resolution architecture figure
 
 ![System architecture](docs/images/system-architecture-hd.png)
 
