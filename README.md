@@ -2,7 +2,7 @@
 
 Firmware for a low-cost, low-power LoRa sensor mesh network that monitors soil and environmental conditions beneath Icelandic turf roofs and forwards measurements to the [ThingSpeak](https://thingspeak.mathworks.com) cloud platform.
 
-This repository accompanies the M.Sc. thesis *Design and Implementation of a Low-Power LoRa Wireless Sensor Mesh Network with Cloud Storage for Monitoring Soil Conditions on Icelandic Turf Roofs*, Electrical and Computer Engineering, University of Iceland (60 ECTS). The LaTeX source of the thesis is maintained in [msc-thesis-lora-turf-roof-monitoring](https://github.com/JezT25/msc-thesis-lora-turf-roof-monitoring).
+This repository accompanies the M.Sc. thesis *Design and Implementation of a Low-Power LoRa Wireless Sensor Mesh Network with Cloud Storage for Monitoring Soil Conditions on Icelandic Turf Roofs*, Electrical and Computer Engineering, University of Iceland (60 ECTS). The published thesis is available on [Skemman](https://hdl.handle.net/1946/54648).
 
 [![License: MIT](https://img.shields.io/badge/License-MIT-blue.svg)](LICENSE)
 
@@ -18,6 +18,7 @@ This repository accompanies the M.Sc. thesis *Design and Implementation of a Low
 - [Configuration](#configuration)
 - [Evaluation Summary](#evaluation-summary)
 - [Known Limitations](#known-limitations)
+- [Future Improvements](#future-improvements)
 - [Citation](#citation)
 - [License](#license)
 - [Author and Supervision](#author-and-supervision)
@@ -71,7 +72,7 @@ flowchart LR
 | Power | 3 x 18650 Li-ion (3,500 mAh each, in parallel) | Mains adapter (USB-C) |
 | Identification | 3-bit hardware ID switch (IDs 0 to 7) | Fixed ID 8 |
 
-Hardware design files (custom 50.5 mm x 50.5 mm two-layer PCB), the bill of materials, and the full design rationale are documented in the [thesis repository](https://github.com/JezT25/msc-thesis-lora-turf-roof-monitoring).
+Hardware design files (custom 50.5 mm x 50.5 mm two-layer PCB), the bill of materials, and the full design rationale are documented in the published [thesis on Skemman](https://hdl.handle.net/1946/54648).
 
 ## Repository Structure
 
@@ -232,11 +233,25 @@ Multi-hop relaying was observed qualitatively on the bench; no multi-hop range i
 
 ## Known Limitations
 
-- Packets use human-readable text for debuggability. A packed binary format would reduce airtime and payload size.
 - RC4 provides obfuscation only and is not suitable for high-security use. AES was evaluated and found too slow on the ATmega328P.
 - The checksum is a lightweight arithmetic sum, not a CRC.
 - A single network supports up to eight sensor nodes (3-bit hardware ID); the base station is counted separately.
 - Soil moisture is transmitted as a raw ADC value and requires site-specific calibration to convert to volumetric or gravimetric content.
+
+## Future Improvements
+
+- **Binary packet format.** The current communication protocol uses
+  human-readable, fixed-width ASCII packets. This was a deliberate design
+  choice during development, as it made packet contents easy to inspect,
+  understand, and debug during testing and deployment. However, transmitting
+  measurements as text introduces unnecessary payload overhead compared to
+  a compact binary representation. A potential improvement would be to
+  replace the current format with packed C++ structures, allowing sensor
+  readings and protocol fields to be transmitted more efficiently. This
+  would reduce packet size and LoRa airtime, consequently reducing channel
+  occupancy and radio energy consumption. Although this optimization was
+  considered, it was not implemented within the scope and available
+  development time of the project.
 
 ## Citation
 
