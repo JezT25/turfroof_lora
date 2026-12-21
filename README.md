@@ -2,6 +2,8 @@
 
 ![Keldur turf-house deployment](docs/images/deployment-site.jpg)
 
+A field-deployed, battery-powered LoRa sensor network for monitoring soil and environmental conditions beneath Icelandic turf roofs.
+
 Firmware for a low-cost, low-power LoRa sensor mesh network that monitors soil and environmental conditions beneath Icelandic turf roofs and forwards measurements to the [ThingSpeak](https://thingspeak.mathworks.com) cloud platform.
 
 This repository accompanies the M.Sc. thesis *Design and Implementation of a Low-Power LoRa Wireless Sensor Mesh Network with Cloud Storage for Monitoring Soil Conditions on Icelandic Turf Roofs*, Electrical and Computer Engineering, University of Iceland (60 ECTS). The published thesis is available on [Skemman](https://hdl.handle.net/1946/54648).
@@ -46,17 +48,21 @@ The system was designed, assembled, and evaluated at the Keldur turf-house site.
 The images below show the deployment context, the sensor hardware, and the
 network architecture.
 
-| Keldur deployment site | Field testing |
+| Keldur deployment site | On-site testing |
 | --- | --- |
 | ![Turf-house deployment site](docs/images/deployment-site.jpg) | ![On-site testing at Keldur](docs/images/onsite-testing.jpg) |
 
-| Sensor nodes | Field enclosure |
+| Assembled sensor nodes | Installed enclosure |
 | --- | --- |
 | ![Assembled sensor nodes](docs/images/sensor-nodes.jpg) | ![Sensor node enclosure in the field](docs/images/field-enclosure.jpg) |
 
-| Sensor installation | Deployment locations |
+| Sensor installation | Additional field photograph |
 | --- | --- |
-| ![Sensor site beneath the turf](docs/images/field-sensor.jpg) | ![Keldur deployment map](docs/images/keldur-deployment-map-portrait.jpg) |
+| ![Sensor site beneath the turf](docs/images/field-sensor.jpg) | ![Additional field photograph](docs/images/field-photo-1.jpg) |
+
+![Additional field photograph](docs/images/field-photo-2.jpg)
+
+[View the high-resolution deployment map](docs/images/deployment-map-hd.png).
 
 ## System Architecture
 
@@ -81,17 +87,13 @@ flowchart LR
     BS -- "Wi-Fi" --> TS
 ```
 
-### System concept
+## System Architecture
 
-![System concept diagram](docs/images/system-concept.jpg)
+The high-resolution architecture figure is included below.
+
+![System architecture](docs/images/system-architecture-hd.png)
 
 ## Hardware
-
-The sensor-node and base-station designs are illustrated below.
-
-![Sensor-node hardware architecture](docs/images/sensor-node-architecture.jpg)
-
-![Base-station architecture](docs/images/base-station-architecture.jpg)
 
 
 | Element | Sensor node | Base station |
